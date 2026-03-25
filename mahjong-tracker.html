@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>麻将记录</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#1a1a2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="麻将记录">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+    }
+
+    h1 { font-size: 1.8rem; margin-bottom: 6px; letter-spacing: 2px; }
+
+    .subtitle { font-size: 0.85rem; color: #aaa; margin-bottom: 28px; }
+
+    .card {
+      background: #16213e;
+      border-radius: 20px;
+      padding: 24px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    /* 月份导航 */
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .nav button {
+      background: #0f3460;
+      border: none;
+      color: #eee;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      font-size: 1.2rem;
+      cursor: pointer;
+      transition: background 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav button:hover { background: #e94560; }
+    .nav h2 { font-size: 1.15rem; letter-spacing: 1px; }
+
+    /* 星期标题 */
+    .weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      margin-bottom: 8px;
+    }
+
+    .weekdays span {
+      text-align: center;
+      font-size: 0.75rem;
+      color: #888;
+      padding: 4px 0;
+    }
+
+    /* 日历格子 */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .day {
+      aspect-ratio: 1;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      cursor: pointer;
+      background: #0f3460;
+      transition: transform 0.1s, background 0.2s;
+      position: relative;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .day:hover { transform: scale(1.08); background: #1a4a8a; }
+    .day.empty { background: transparent; cursor: default; pointer-events: none; }
+    .day.today { border: 2px solid #e94560; }
+
+    .day.played { font-weight: bold; }
+    .day.win { background: #1a5c3a; }
+    .day.win:hover { background: #236b47; }
+    .day.lose { background: #5c1a2a; }
+    .day.lose:hover { background: #6b2336; }
+    .day.even { background: #3a3a1a; }
+    .day.even:hover { background: #4a4a26; }
+
+    .day .icon { font-size: 0.9rem; line-height: 1; }
+    .day .num { font-size: 0.72rem; margin-top: 1px; opacity: 0.9; }
+    .day .amount {
+      font-size: 0.6rem;
+      margin-top: 1px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+    .day .amount.pos { color: #4ade80; }
+    .day .amount.neg { color: #f87171; }
+    .day .amount.zero { color: #facc15; }
+
+    /* 今日操作区 */
+    .today-section { margin-top: 24px; text-align: center; }
+    .today-label { font-size: 0.85rem; color: #aaa; margin-bottom: 12px; }
+
+    .toggle-btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      border: none;
+      font-size: 1rem;
+      font-weight: bold;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: all 0.25s;
+    }
+
+    .toggle-btn.off { background: #0f3460; color: #aaa; }
+    .toggle-btn.off:hover { background: #1a4a8a; color: #eee; }
+    .toggle-btn.on { background: #e94560; color: #fff; box-shadow: 0 4px 20px rgba(233,69,96,0.5); }
+    .toggle-btn.on:hover { background: #c73652; }
+
+    .today-result {
+      margin-top: 10px;
+      font-size: 0.9rem;
+      min-height: 22px;
+    }
+    .today-result .win-text { color: #4ade80; font-weight: bold; }
+    .today-result .lose-text { color: #f87171; font-weight: bold; }
+    .today-result .even-text { color: #facc15; font-weight: bold; }
+
+    /* 统计 */
+    .stats {
+      margin-top: 20px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      background: #0f3460;
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .stat-item { text-align: center; }
+
+    .stat-num {
+      font-size: 1.3rem;
+      font-weight: bold;
+      color: #e94560;
+    }
+
+    .stat-num.pos { color: #4ade80; }
+    .stat-num.neg { color: #f87171; }
+    .stat-num.zero { color: #facc15; }
+
+    .stat-label { font-size: 0.65rem; color: #888; margin-top: 2px; }
+
+    /* 弹窗 */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay.show { display: flex; }
+
+    .modal {
+      background: #16213e;
+      border-radius: 20px;
+      padding: 28px 24px;
+      width: 90%;
+      max-width: 340px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+    }
+
+    .modal h3 { font-size: 1.1rem; margin-bottom: 6px; }
+    .modal .modal-date { font-size: 0.8rem; color: #888; margin-bottom: 20px; }
+
+    .result-btns {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .result-btn {
+      padding: 12px 6px;
+      border-radius: 12px;
+      border: 2px solid transparent;
+      font-size: 0.9rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .result-btn.win-btn { background: #1a5c3a; color: #4ade80; }
+    .result-btn.win-btn:hover, .result-btn.win-btn.active { border-color: #4ade80; background: #236b47; }
+    .result-btn.lose-btn { background: #5c1a2a; color: #f87171; }
+    .result-btn.lose-btn:hover, .result-btn.lose-btn.active { border-color: #f87171; background: #6b2336; }
+    .result-btn.even-btn { background: #3a3a1a; color: #facc15; }
+    .result-btn.even-btn:hover, .result-btn.even-btn.active { border-color: #facc15; background: #4a4a26; }
+
+    .amount-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .amount-row label { font-size: 0.85rem; color: #aaa; white-space: nowrap; }
+
+    .amount-input {
+      flex: 1;
+      background: #0f3460;
+      border: 1px solid #2a4a8a;
+      border-radius: 10px;
+      color: #eee;
+      font-size: 1rem;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .amount-input:focus { border-color: #e94560; }
+    .amount-input:disabled { opacity: 0.4; }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .modal-actions button {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-cancel { background: #0f3460; color: #aaa; }
+    .btn-cancel:hover { background: #1a4a8a; color: #eee; }
+    .btn-save { background: #e94560; color: #fff; }
+    .btn-save:hover { background: #c73652; }
+    .btn-delete { background: #3a1a1a; color: #f87171; }
+    .btn-delete:hover { background: #5c2a2a; }
+  </style>
+</head>
+<body>
+
+<h1>🀄 麻将记录</h1>
+<p class="subtitle">记录每天有没有开桌</p>
+
+<div class="card">
+  <div class="nav">
+    <button id="prevBtn">‹</button>
+    <h2 id="monthTitle"></h2>
+    <button id="nextBtn">›</button>
+  </div>
+
+  <div class="weekdays">
+    <span>日</span><span>一</span><span>二</span><span>三</span>
+    <span>四</span><span>五</span><span>六</span>
+  </div>
+
+  <div class="grid" id="calGrid"></div>
+
+  <div class="today-section">
+    <div class="today-label" id="todayLabel"></div>
+    <button class="toggle-btn" id="toggleBtn"></button>
+    <div class="today-result" id="todayResult"></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-item">
+      <div class="stat-num" id="statMonth">0</div>
+      <div class="stat-label">本月次数</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="statMonthProfit">0</div>
+      <div class="stat-label">本月盈亏</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="statYear">0</div>
+      <div class="stat-label">今年次数</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="statTotal">0</div>
+      <div class="stat-label">历史总计</div>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3 id="modalTitle">记录这天</h3>
+    <div class="modal-date" id="modalDate"></div>
+
+    <div class="result-btns">
+      <button class="result-btn win-btn" onclick="selectResult('win')">赢 💰</button>
+      <button class="result-btn lose-btn" onclick="selectResult('lose')">输 😢</button>
+      <button class="result-btn even-btn" onclick="selectResult('even')">平 🤝</button>
+    </div>
+
+    <div class="amount-row">
+      <label>金额：</label>
+      <input class="amount-input" type="number" id="amountInput" placeholder="可不填" min="0">
+    </div>
+
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'mahjong_records_v2';
+  const today = new Date();
+  let curYear = today.getFullYear();
+  let curMonth = today.getMonth();
+
+  // 弹窗状态
+  let modalYear, modalMonth, modalDay, modalResult = null;
+
+  function getRecords() {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  }
+
+  function saveRecords(r) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(r));
+  }
+
+  function dateKey(y, m, d) {
+    return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  }
+
+  function todayKey() {
+    return dateKey(today.getFullYear(), today.getMonth(), today.getDate());
+  }
+
+  // record shape: { result: 'win'|'lose'|'even', amount: number|null }
+  function amountText(rec) {
+    if (!rec) return '';
+    const a = rec.amount;
+    const hasAmount = (a !== null && a !== undefined && a !== '' && !isNaN(a));
+    if (rec.result === 'win') return hasAmount ? `+${a}` : '+';
+    if (rec.result === 'lose') return hasAmount ? `-${a}` : '-';
+    return hasAmount ? `${a}` : '平';
+  }
+
+  function amountClass(rec) {
+    if (!rec) return '';
+    if (rec.result === 'win') return 'pos';
+    if (rec.result === 'lose') return 'neg';
+    return 'zero';
+  }
+
+  function render() {
+    const records = getRecords();
+    const months = ['一月','二月','三月','四月','五月','六月',
+                    '七月','八月','九月','十月','十一月','十二月'];
+
+    document.getElementById('monthTitle').textContent = `${curYear} · ${months[curMonth]}`;
+
+    const firstDay = new Date(curYear, curMonth, 1).getDay();
+    const daysInMonth = new Date(curYear, curMonth + 1, 0).getDate();
+    const grid = document.getElementById('calGrid');
+    grid.innerHTML = '';
+
+    for (let i = 0; i < firstDay; i++) {
+      const el = document.createElement('div');
+      el.className = 'day empty';
+      grid.appendChild(el);
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = dateKey(curYear, curMonth, d);
+      const isToday = (curYear === today.getFullYear() &&
+                       curMonth === today.getMonth() &&
+                       d === today.getDate());
+      const rec = records[key];
+      const played = !!rec;
+
+      const el = document.createElement('div');
+      let cls = 'day' + (isToday ? ' today' : '');
+      if (played) {
+        cls += ' played';
+        if (rec.result === 'win') cls += ' win';
+        else if (rec.result === 'lose') cls += ' lose';
+        else cls += ' even';
+      }
+      el.className = cls;
+
+      if (played) {
+        const at = amountText(rec);
+        const ac = amountClass(rec);
+        el.innerHTML = `<span class="icon">🀄</span><span class="num">${d}</span><span class="amount ${ac}">${at}</span>`;
+        el.title = `打了麻将！${at}`;
+      } else {
+        el.innerHTML = `<span class="num" style="font-size:0.9rem">${d}</span>`;
+      }
+
+      el.addEventListener('click', () => openModal(curYear, curMonth, d));
+      grid.appendChild(el);
+    }
+
+    // 今日按钮
+    const tk = todayKey();
+    const todayRec = records[tk];
+    const btn = document.getElementById('toggleBtn');
+    const todayResult = document.getElementById('todayResult');
+
+    document.getElementById('todayLabel').textContent =
+      `今天 (${today.getMonth()+1}月${today.getDate()}日)`;
+
+    if (todayRec) {
+      btn.textContent = '🀄 今天打麻将了！点击修改';
+      btn.className = 'toggle-btn on';
+      const at = amountText(todayRec);
+      const ac = amountClass(todayRec);
+      todayResult.innerHTML = `今日：<span class="${ac}-text">${at}</span>`;
+    } else {
+      btn.textContent = '今天没打麻将，点击标记';
+      btn.className = 'toggle-btn off';
+      todayResult.textContent = '';
+    }
+
+    btn.onclick = () => openModal(today.getFullYear(), today.getMonth(), today.getDate());
+
+    // 统计
+    let monthCount = 0, monthProfit = 0, yearCount = 0, totalCount = 0;
+    for (const [k, rec] of Object.entries(records)) {
+      if (!rec) continue;
+      totalCount++;
+      const [ky, km] = k.split('-').map(Number);
+      if (ky === today.getFullYear()) yearCount++;
+      if (ky === today.getFullYear() && km - 1 === today.getMonth()) {
+        monthCount++;
+        const a = (rec.amount !== null && rec.amount !== undefined && !isNaN(rec.amount))
+                  ? Number(rec.amount) : 0;
+        if (rec.result === 'win') monthProfit += a;
+        else if (rec.result === 'lose') monthProfit -= a;
+      }
+    }
+
+    document.getElementById('statMonth').textContent = monthCount;
+    document.getElementById('statYear').textContent = yearCount;
+    document.getElementById('statTotal').textContent = totalCount;
+
+    const profitEl = document.getElementById('statMonthProfit');
+    profitEl.textContent = monthProfit > 0 ? `+${monthProfit}` : `${monthProfit}`;
+    profitEl.className = 'stat-num ' + (monthProfit > 0 ? 'pos' : monthProfit < 0 ? 'neg' : 'zero');
+  }
+
+  // 弹窗
+  function openModal(y, m, d) {
+    modalYear = y; modalMonth = m; modalDay = d;
+    const records = getRecords();
+    const key = dateKey(y, m, d);
+    const rec = records[key];
+
+    modalResult = rec ? rec.result : null;
+
+    document.getElementById('modalTitle').textContent = rec ? '修改记录' : '新增记录';
+    document.getElementById('modalDate').textContent =
+      `${y}年${m+1}月${d}日`;
+
+    // 重置按钮高亮
+    document.querySelectorAll('.result-btn').forEach(b => b.classList.remove('active'));
+    if (modalResult) {
+      const map = { win: 0, lose: 1, even: 2 };
+      document.querySelectorAll('.result-btn')[map[modalResult]]?.classList.add('active');
+    }
+
+    const amtInput = document.getElementById('amountInput');
+    if (rec && rec.amount !== null && rec.amount !== undefined) {
+      amtInput.value = rec.amount;
+    } else {
+      amtInput.value = '';
+    }
+    amtInput.disabled = (modalResult === 'even');
+
+    // 操作按钮
+    const actions = document.getElementById('modalActions');
+    if (rec) {
+      actions.innerHTML = `
+        <button class="btn-delete" onclick="deleteRecord()">删除</button>
+        <button class="btn-cancel" onclick="closeModal()">取消</button>
+        <button class="btn-save" onclick="saveRecord()">保存</button>
+      `;
+    } else {
+      actions.innerHTML = `
+        <button class="btn-cancel" onclick="closeModal()">取消</button>
+        <button class="btn-save" onclick="saveRecord()">保存</button>
+      `;
+    }
+
+    document.getElementById('modalOverlay').classList.add('show');
+  }
+
+  function selectResult(r) {
+    modalResult = r;
+    document.querySelectorAll('.result-btn').forEach(b => b.classList.remove('active'));
+    const map = { win: 0, lose: 1, even: 2 };
+    document.querySelectorAll('.result-btn')[map[r]]?.classList.add('active');
+    const amtInput = document.getElementById('amountInput');
+    if (r === 'even') {
+      amtInput.disabled = true;
+      amtInput.value = '';
+    } else {
+      amtInput.disabled = false;
+    }
+  }
+
+  function saveRecord() {
+    if (!modalResult) {
+      alert('请选择赢、输或平！');
+      return;
+    }
+    const records = getRecords();
+    const key = dateKey(modalYear, modalMonth, modalDay);
+    const rawAmt = document.getElementById('amountInput').value;
+    const amount = (rawAmt !== '' && !isNaN(rawAmt)) ? Math.abs(Number(rawAmt)) : null;
+    records[key] = { result: modalResult, amount };
+    saveRecords(records);
+    closeModal();
+    render();
+  }
+
+  function deleteRecord() {
+    const records = getRecords();
+    const key = dateKey(modalYear, modalMonth, modalDay);
+    delete records[key];
+    saveRecords(records);
+    closeModal();
+    render();
+  }
+
+  function closeModal() {
+    document.getElementById('modalOverlay').classList.remove('show');
+  }
+
+  // 点遮罩关闭
+  document.getElementById('modalOverlay').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+
+  document.getElementById('prevBtn').addEventListener('click', () => {
+    curMonth--;
+    if (curMonth < 0) { curMonth = 11; curYear--; }
+    render();
+  });
+
+  document.getElementById('nextBtn').addEventListener('click', () => {
+    curMonth++;
+    if (curMonth > 11) { curMonth = 0; curYear++; }
+    render();
+  });
+
+  render();
+
+  // 注册 Service Worker（PWA 离线支持）
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+</script>
+</body>
+</html>
